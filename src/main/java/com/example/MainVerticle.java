@@ -1,145 +1,53 @@
 package com.example;
 
+import com.example.service.ApplicationService;
 import io.vertx.core.AbstractVerticle;
 import io.vertx.core.Promise;
-import io.vertx.core.json.JsonArray;
-import io.vertx.core.json.JsonObject;
-import io.vertx.ext.web.Router;
-import io.vertx.ext.web.RoutingContext;
-import io.vertx.ext.web.handler.BodyHandler;
-
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import io.vertx.core.http.HttpServer;
 
 public class MainVerticle extends AbstractVerticle {
 
-  // In-memory data store
-  private Map<String, JsonObject> items = new HashMap<>();
+    private ApplicationService applicationService;
 
-  @Override
-  public void start(Promise<Void> startPromise) {
-    Router router = Router.router(vertx);
+    @Override
+    public void start(Promise<Void> startPromise) {
+        // Initialize all application services
+        applicationService = new ApplicationService(vertx, config());
 
-    // Enable body handler for parsing JSON
-    router.route().handler(BodyHandler.create());
+        applicationService.start()
+            .onSuccess(v -> {
+                startHttpServer(startPromise);
+            })
+            .onFailure(err -> {
+                System.err.println("Failed to start application: " + err.getMessage());
+                startPromise.fail(err);
+            });
+    }
 
-    // CRUD endpoints
-    router.post("/items").handler(this::createItem);
-    router.get("/items").handler(this::getAllItems);
-    router.get("/items/:id").handler(this::getItem);
-    router.put("/items/:id").handler(this::updateItem);
-    router.delete("/items/:id").handler(this::deleteItem);
-
-    // Create HTTP server
-    vertx.createHttpServer()
-      .requestHandler(router)
-      .listen(8080, http -> {
-        if (http.succeeded()) {
-          startPromise.complete();
-          System.out.println("HTTP server started on port 8080");
+    @Override
+    public void stop(Promise<Void> stopPromise) {
+        if (applicationService != null) {
+            applicationService.stop()
+                .onSuccess(v -> stopPromise.complete())
+                .onFailure(stopPromise::fail);
         } else {
-          startPromise.fail(http.cause());
+            stopPromise.complete();
         }
-      });
-  }
-
-  // CREATE - Add new item
-  private void createItem(RoutingContext context) {
-    JsonObject body = context.body().asJsonObject();
-
-    if (body == null || !body.containsKey("name")) {
-      context.response()
-        .setStatusCode(400)
-        .putHeader("content-type", "application/json")
-        .end(new JsonObject().put("error", "Name is required").encode());
-      return;
     }
 
-    String id = UUID.randomUUID().toString();
-    JsonObject item = new JsonObject()
-      .put("id", id)
-      .put("name", body.getString("name"))
-      .put("description", body.getString("description", ""));
+    private void startHttpServer(Promise<Void> startPromise) {
+        int port = config().getInteger("http.port", 8080);
 
-    items.put(id, item);
-
-    context.response()
-      .setStatusCode(201)
-      .putHeader("content-type", "application/json")
-      .end(item.encode());
-  }
-
-  // READ - Get all items
-  private void getAllItems(RoutingContext context) {
-    JsonArray itemsArray = new JsonArray();
-    items.values().forEach(itemsArray::add);
-
-    context.response()
-      .putHeader("content-type", "application/json")
-      .end(itemsArray.encode());
-  }
-
-  // READ - Get single item by ID
-  private void getItem(RoutingContext context) {
-    String id = context.pathParam("id");
-    JsonObject item = items.get(id);
-
-    if (item == null) {
-      context.response()
-        .setStatusCode(404)
-        .putHeader("content-type", "application/json")
-        .end(new JsonObject().put("error", "Item not found").encode());
-      return;
+        HttpServer server = vertx.createHttpServer();
+        server.requestHandler(applicationService.getRouter())
+            .listen(port)
+            .onSuccess(http -> {
+                System.out.println("HTTP server started on port " + port);
+                startPromise.complete();
+            })
+            .onFailure(err -> {
+                System.err.println("Failed to start HTTP server: " + err.getMessage());
+                startPromise.fail(err);
+            });
     }
-
-    context.response()
-      .putHeader("content-type", "application/json")
-      .end(item.encode());
-  }
-
-  // UPDATE - Update item by ID
-  private void updateItem(RoutingContext context) {
-    String id = context.pathParam("id");
-    JsonObject body = context.body().asJsonObject();
-
-    if (!items.containsKey(id)) {
-      context.response()
-        .setStatusCode(404)
-        .putHeader("content-type", "application/json")
-        .end(new JsonObject().put("error", "Item not found").encode());
-      return;
-    }
-
-    JsonObject item = items.get(id);
-    if (body.containsKey("name")) {
-      item.put("name", body.getString("name"));
-    }
-    if (body.containsKey("description")) {
-      item.put("description", body.getString("description"));
-    }
-
-    context.response()
-      .putHeader("content-type", "application/json")
-      .end(item.encode());
-  }
-
-  // DELETE - Delete item by ID
-  private void deleteItem(RoutingContext context) {
-    String id = context.pathParam("id");
-
-    if (!items.containsKey(id)) {
-      context.response()
-        .setStatusCode(404)
-        .putHeader("content-type", "application/json")
-        .end(new JsonObject().put("error", "Item not found").encode());
-      return;
-    }
-
-    items.remove(id);
-
-    context.response()
-      .setStatusCode(204)
-      .end();
-  }
 }
