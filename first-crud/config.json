@@ -1,0 +1,9 @@
+{
+  "http.port": 8080,
+  "db.host": "localhost",
+  "db.port": 5432,
+  "db.database": "vertx_db",
+  "db.user": "doadmin",
+  "db.password": "",
+  "db.pool.size": 5
+}

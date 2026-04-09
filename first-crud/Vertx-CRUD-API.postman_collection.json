@@ -1,0 +1,226 @@
+{
+  "info": {
+    "name": "Vertx CRUD API",
+    "description": "Vert.x CRUD API with PostgreSQL - Items Management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "1"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/",
+          "host": ["{{base_url}}"],
+          "path": [""]
+        },
+        "description": "Check if the API is running"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Item",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "    var jsonData = pm.response.json();",
+              "    pm.environment.set(\"item_id\", jsonData.id);",
+              "    pm.test(\"Item created successfully\", function () {",
+              "        pm.expect(jsonData).to.have.property('id');",
+              "        pm.expect(jsonData).to.have.property('title');",
+              "        pm.expect(jsonData).to.have.property('description');",
+              "    });",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Learn Vert.x\",\n  \"description\": \"Study Vert.x framework with PostgreSQL and reactive programming\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/items",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items"]
+        },
+        "description": "Create a new item with title and description"
+      },
+      "response": []
+    },
+    {
+      "name": "Get All Items",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/items",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items"]
+        },
+        "description": "Retrieve all items from the database"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Item by ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/items/{{item_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items", "{{item_id}}"]
+        },
+        "description": "Retrieve a specific item by its ID"
+      },
+      "response": []
+    },
+    {
+      "name": "Update Item",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Learn Vert.x - Updated\",\n  \"description\": \"Updated: Study Vert.x framework with PostgreSQL, reactive programming, and RESTful APIs\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/items/{{item_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items", "{{item_id}}"]
+        },
+        "description": "Update an existing item's title and/or description"
+      },
+      "response": []
+    },
+    {
+      "name": "Update Item - Title Only",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"New Title Only\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/items/{{item_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items", "{{item_id}}"]
+        },
+        "description": "Update only the title of an item"
+      },
+      "response": []
+    },
+    {
+      "name": "Update Item - Description Only",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"New description only\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/items/{{item_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items", "{{item_id}}"]
+        },
+        "description": "Update only the description of an item"
+      },
+      "response": []
+    },
+    {
+      "name": "Delete Item",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/items/{{item_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items", "{{item_id}}"]
+        },
+        "description": "Delete an item by its ID"
+      },
+      "response": []
+    },
+    {
+      "name": "Create Item - Invalid (Missing Title)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"This should fail - missing title\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/items",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items"]
+        },
+        "description": "Test validation - should return 400 error"
+      },
+      "response": []
+    },
+    {
+      "name": "Get Item - Not Found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/items/99999",
+          "host": ["{{base_url}}"],
+          "path": ["api", "items", "99999"]
+        },
+        "description": "Test 404 error - item doesn't exist"
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "item_id",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}
