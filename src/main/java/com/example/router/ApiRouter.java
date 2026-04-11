@@ -1,5 +1,6 @@
 package com.example.router;
 
+import com.example.handler.GlobalErrorHandler;
 import com.example.handler.ItemHandler;
 import io.vertx.core.Vertx;
 import io.vertx.ext.web.Router;
@@ -47,6 +48,11 @@ public class ApiRouter {
 
         // Enable body handler for POST/PUT requests
         router.route().handler(BodyHandler.create());
+
+        // Register global error handler - catches all exceptions
+        router.errorHandler(400, GlobalErrorHandler::handle);
+        router.errorHandler(404, GlobalErrorHandler::handle);
+        router.errorHandler(500, GlobalErrorHandler::handle);
     }
 
     /**

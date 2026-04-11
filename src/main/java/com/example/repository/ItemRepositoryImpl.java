@@ -1,5 +1,6 @@
 package com.example.repository;
 
+import com.example.exception.DatabaseException;
 import io.vertx.core.Future;
 import io.vertx.core.Promise;
 import io.vertx.core.json.JsonObject;
@@ -34,7 +35,7 @@ public class ItemRepositoryImpl implements ItemRepository {
             })
             .onFailure(err -> {
                 System.err.println("Failed to create item: " + err.getMessage());
-                promise.fail(err);
+                promise.fail(new DatabaseException("creating item", err));
             });
 
         return promise.future();
@@ -55,7 +56,7 @@ public class ItemRepositoryImpl implements ItemRepository {
             })
             .onFailure(err -> {
                 System.err.println("Failed to fetch items: " + err.getMessage());
-                promise.fail(err);
+                promise.fail(new DatabaseException("fetching items", err));
             });
 
         return promise.future();
@@ -80,7 +81,7 @@ public class ItemRepositoryImpl implements ItemRepository {
             })
             .onFailure(err -> {
                 System.err.println("Failed to fetch item: " + err.getMessage());
-                promise.fail(err);
+                promise.fail(new DatabaseException("fetching item by id", err));
             });
 
         return promise.future();
@@ -123,7 +124,7 @@ public class ItemRepositoryImpl implements ItemRepository {
             })
             .onFailure(err -> {
                 System.err.println("Failed to update item: " + err.getMessage());
-                promise.fail(err);
+                promise.fail(new DatabaseException("updating item", err));
             });
 
         return promise.future();
@@ -143,7 +144,7 @@ public class ItemRepositoryImpl implements ItemRepository {
             })
             .onFailure(err -> {
                 System.err.println("Failed to delete item: " + err.getMessage());
-                promise.fail(err);
+                promise.fail(new DatabaseException("deleting item", err));
             });
 
         return promise.future();
