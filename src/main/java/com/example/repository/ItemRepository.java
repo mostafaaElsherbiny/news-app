@@ -22,6 +22,20 @@ public interface ItemRepository {
     Future<List<JsonObject>> findAll();
 
     /**
+     * Find items with pagination
+     * @param offset Number of items to skip
+     * @param limit Maximum number of items to return
+     * @return Future with list of items as JsonObjects
+     */
+    Future<List<JsonObject>> findPaginated(int offset, int limit);
+
+    /**
+     * Count total number of items
+     * @return Future with total count
+     */
+    Future<Integer> count();
+
+    /**
      * Find item by ID
      * @param id Item ID
      * @return Future with the item as JsonObject, or null if not found

@@ -150,6 +150,49 @@ public class ItemRepositoryImpl implements ItemRepository {
         return promise.future();
     }
 
+    @Override
+    public Future<List<JsonObject>> findPaginated(int offset, int limit) {
+        Promise<List<JsonObject>> promise = Promise.promise();
+
+        String sql = "SELECT id, title, description, created_at FROM items " +
+                     "ORDER BY created_at DESC LIMIT $1 OFFSET $2";
+
+        pool.preparedQuery(sql)
+            .execute(Tuple.of(limit, offset))
+            .onSuccess(rows -> {
+                List<JsonObject> items = new ArrayList<>();
+                rows.forEach(row -> items.add(rowToJson(row)));
+                promise.complete(items);
+            })
+            .onFailure(err -> {
+                System.err.println("Failed to fetch paginated items: " + err.getMessage());
+                promise.fail(new DatabaseException("fetching paginated items", err));
+            });
+
+        return promise.future();
+    }
+
+    @Override
+    public Future<Integer> count() {
+        Promise<Integer> promise = Promise.promise();
+
+        String sql = "SELECT COUNT(*) as total FROM items";
+
+        pool.query(sql)
+            .execute()
+            .onSuccess(rows -> {
+                Row row = rows.iterator().next();
+                Integer total = row.getInteger("total");
+                promise.complete(total);
+            })
+            .onFailure(err -> {
+                System.err.println("Failed to count items: " + err.getMessage());
+                promise.fail(new DatabaseException("counting items", err));
+            });
+
+        return promise.future();
+    }
+
     /**
      * Convert database row to JsonObject
      */

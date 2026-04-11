@@ -4,12 +4,7 @@ import com.example.exception.AppException;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.RoutingContext;
 
-/**
- * Centralized error handler for all application exceptions.
- * This replaces try-catch blocks scattered throughout the codebase.
- *
- * Usage: Register this as a failure handler in your router.
- */
+
 public class GlobalErrorHandler {
 
     /**
@@ -60,10 +55,11 @@ public class GlobalErrorHandler {
      */
     private static void sendErrorResponse(RoutingContext context, int statusCode, String errorCode, String message) {
         JsonObject error = new JsonObject()
-            .put("error", true)
-            .put("errorCode", errorCode)
+            .put("success", false)
+            .put("error_code", errorCode)
             .put("message", message)
-            .put("status", statusCode);
+            .put("status", statusCode)
+            .put("timestamp", java.time.Instant.now().toString());
 
         context.response()
             .setStatusCode(statusCode)

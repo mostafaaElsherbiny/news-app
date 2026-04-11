@@ -4,9 +4,6 @@ import io.vertx.core.json.JsonObject;
 
 public class ItemValidator {
 
-    /**
-     * Validate create item request
-     */
     public static ValidationResult validateCreateItem(JsonObject body) {
         ValidationResult result = new ValidationResult();
 
@@ -23,7 +20,6 @@ public class ItemValidator {
             result.addError("Description is required and cannot be empty");
         }
 
-        // Optional: Add length validation
         if (body.containsKey("title") && body.getString("title") != null && body.getString("title").length() > 100) {
             result.addError("Title must not exceed 100 characters");
         }
@@ -31,9 +27,6 @@ public class ItemValidator {
         return result;
     }
 
-    /**
-     * Validate update item request
-     */
     public static ValidationResult validateUpdateItem(JsonObject body) {
         ValidationResult result = new ValidationResult();
 
@@ -42,13 +35,11 @@ public class ItemValidator {
             return result;
         }
 
-        // At least one field must be present
         if (!body.containsKey("title") && !body.containsKey("description")) {
             result.addError("At least one field (title or description) is required");
             return result;
         }
 
-        // Validate title if present
         if (body.containsKey("title")) {
             String title = body.getString("title");
             if (title == null || title.isBlank()) {
@@ -58,7 +49,6 @@ public class ItemValidator {
             }
         }
 
-        // Validate description if present
         if (body.containsKey("description")) {
             String description = body.getString("description");
             if (description == null || description.isBlank()) {
@@ -69,9 +59,6 @@ public class ItemValidator {
         return result;
     }
 
-    /**
-     * Validate ID parameter
-     */
     public static ValidationResult validateId(String idParam) {
         ValidationResult result = new ValidationResult();
 
@@ -80,15 +67,32 @@ public class ItemValidator {
             return result;
         }
 
-        try {
-            int id = Integer.parseInt(idParam);
-            if (id <= 0) {
-                result.addError("ID must be a positive number");
-            }
-        } catch (NumberFormatException e) {
+        if (!isValidInteger(idParam)) {
             result.addError("Invalid ID format");
+            return result;
+        }
+
+        int id = Integer.parseInt(idParam);
+        if (id <= 0) {
+            result.addError("ID must be a positive number");
         }
 
         return result;
+    }
+
+    private static boolean isValidInteger(String str) {
+        if (str == null || str.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < str.length(); i++) {
+            if (i == 0 && str.charAt(i) == '-') {
+                if (str.length() == 1) return false;
+                continue;
+            }
+            if (!Character.isDigit(str.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 }

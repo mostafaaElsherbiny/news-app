@@ -33,8 +33,13 @@ public class ResponseUtil {
 
     /**
      * Send a success response with the given status code and message
+     * Matches error format with success field and timestamp
      */
     public static void sendSuccess(RoutingContext context, int statusCode, String message) {
-        sendJsonResponse(context, statusCode, new JsonObject().put("message", message));
+        JsonObject response = new JsonObject()
+            .put("success", true)
+            .put("message", message)
+            .put("timestamp", java.time.Instant.now().toString());
+        sendJsonResponse(context, statusCode, response);
     }
 }

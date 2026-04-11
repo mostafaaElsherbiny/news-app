@@ -41,13 +41,13 @@ package:
 # Run the application
 run: build
 	@echo "$(GREEN)Starting the application on port 8080...$(NC)"
-	@java -jar $(JAR_PATH)
+	@java -jar $(JAR_PATH) -conf config.json
 
 # Development mode with more verbose output
 dev: build
 	@echo "$(GREEN)Starting in development mode...$(NC)"
 	@java -Dvertx.logger-delegate-factory-class-name=io.vertx.core.logging.SLF4JLogDelegateFactory \
-		-jar $(JAR_PATH)
+		-jar $(JAR_PATH) -conf config.json
 
 # Stop the running application
 stop:

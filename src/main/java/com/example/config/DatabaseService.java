@@ -1,5 +1,6 @@
 package com.example.config;
 
+import com.example.exception.DatabaseException;
 import io.vertx.core.Future;
 import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
@@ -20,44 +21,43 @@ public class DatabaseService {
         this.config = config;
     }
 
-    /**
-     * Initialize database connection and schema
-     * @return Future with the database pool
-     */
     public Future<Pool> initialize() {
         Promise<Pool> promise = Promise.promise();
 
-        try {
-            // Create connection pool
-            pool = createPool();
+        pool = createPool();
 
-            // Initialize schema
-            initializeSchema()
-                .onSuccess(v -> {
-                    System.out.println("Database initialized successfully");
-                    promise.complete(pool);
-                })
-                .onFailure(err -> {
-                    System.err.println("Failed to initialize database: " + err.getMessage());
-                    promise.fail(err);
-                });
-        } catch (Exception e) {
-            promise.fail(e);
-        }
+        initializeSchema()
+            .onSuccess(v -> {
+                System.out.println("Database initialized successfully");
+                promise.complete(pool);
+            })
+            .onFailure(err -> {
+                System.err.println("Failed to initialize database: " + err.getMessage());
+                promise.fail(new DatabaseException("initializing database schema", err));
+            });
 
         return promise.future();
     }
 
-    /**
-     * Create database connection pool
-     */
     private Pool createPool() {
+        String host = config.getString("db.host", "localhost");
+        String database = config.getString("db.database");
+        String user = config.getString("db.user");
+        String password = config.getString("db.password");
+
+        if (database == null || database.isBlank()) {
+            throw new DatabaseException("Database name is required in configuration");
+        }
+        if (user == null || user.isBlank()) {
+            throw new DatabaseException("Database user is required in configuration");
+        }
+
         PgConnectOptions connectOptions = new PgConnectOptions()
             .setPort(config.getInteger("db.port", 5432))
-            .setHost(config.getString("db.host", "localhost"))
-            .setDatabase(config.getString("db.database", "glasshub"))
-            .setUser(config.getString("db.user", "doadmin"))
-            .setPassword(config.getString("db.password", ""));
+            .setHost(host)
+            .setDatabase(database)
+            .setUser(user)
+            .setPassword(password != null ? password : "");
 
         PoolOptions poolOptions = new PoolOptions()
             .setMaxSize(config.getInteger("db.pool.size", 5));
@@ -70,9 +70,6 @@ public class DatabaseService {
             .build();
     }
 
-    /**
-     * Initialize database schema (create tables)
-     */
     private Future<Void> initializeSchema() {
         Promise<Void> promise = Promise.promise();
 
@@ -93,22 +90,16 @@ public class DatabaseService {
             })
             .onFailure(err -> {
                 System.err.println("Failed to create items table: " + err.getMessage());
-                promise.fail(err);
+                promise.fail(new DatabaseException("creating database schema", err));
             });
 
         return promise.future();
     }
 
-    /**
-     * Get the database pool
-     */
     public Pool getPool() {
         return pool;
     }
 
-    /**
-     * Close the database connection pool
-     */
     public Future<Void> close() {
         if (pool != null) {
             return pool.close();
