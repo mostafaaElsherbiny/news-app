@@ -1,17 +1,11 @@
 package com.example.integration;
 
-import com.example.MainVerticle;
 import io.vertx.core.Vertx;
-import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
-import io.vertx.ext.web.client.WebClient;
-import io.vertx.ext.web.codec.BodyCodec;
 import io.vertx.junit5.VertxExtension;
 import io.vertx.junit5.VertxTestContext;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,45 +21,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ItemApiIntegrationTest {
 
     private static final int TEST_PORT = 8889;
-    private WebClient client;
-    private static String deploymentId;
+    private IntegrationTestHelper helper;
 
     @BeforeEach
     void setUp(Vertx vertx, VertxTestContext testContext) throws Exception {
-        client = WebClient.create(vertx);
-
-        // Configure the verticle with test database
-        JsonObject config = new JsonObject()
-            .put("http.port", TEST_PORT)
-            .put("db.host", "localhost")
-            .put("db.port", 5432)
-            .put("db.database", "vertx_db")
-            .put("db.user", "doadmin")
-            .put("db.password", "");
-
-        // Deploy the main verticle
-        vertx.deployVerticle(new MainVerticle(),
-            new io.vertx.core.DeploymentOptions().setConfig(config))
-            .onComplete(testContext.succeeding(id -> {
-                deploymentId = id;
-                testContext.completeNow();
-            }));
-
-        // Wait for deployment
-        testContext.awaitCompletion(10, TimeUnit.SECONDS);
+        helper = new IntegrationTestHelper(TEST_PORT);
+        helper.deploy(vertx, testContext);
     }
 
     @AfterEach
     void tearDown(Vertx vertx, VertxTestContext testContext) {
-        if (client != null) {
-            client.close();
-        }
-        if (deploymentId != null) {
-            vertx.undeploy(deploymentId)
-                .onComplete(testContext.succeedingThenComplete());
-        } else {
-            testContext.completeNow();
-        }
+        helper.cleanup(vertx, testContext);
     }
 
     @Test
@@ -75,17 +41,15 @@ class ItemApiIntegrationTest {
             .put("title", "Test Item")
             .put("description", "Test Description");
 
-        client.post(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .sendJsonObject(requestBody)
+        helper.post("/api/items", requestBody)
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(201);
+                helper.assertSuccess(response, 201);
 
                 JsonObject body = response.body();
-                assertThat(body.getInteger("id")).isNotNull();
-                assertThat(body.getString("title")).isEqualTo("Test Item");
-                assertThat(body.getString("description")).isEqualTo("Test Description");
-                assertThat(body.getString("created_at")).isNotNull();
+                helper.assertFieldNotNull(body, "id");
+                helper.assertFieldEquals(body, "title", "Test Item");
+                helper.assertFieldEquals(body, "description", "Test Description");
+                helper.assertFieldNotNull(body, "created_at");
 
                 testContext.completeNow();
             })));
@@ -98,15 +62,10 @@ class ItemApiIntegrationTest {
             .put("title", "  ")
             .put("description", "Test Description");
 
-        client.post(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .sendJsonObject(requestBody)
+        helper.post("/api/items", requestBody)
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(400);
-
-                JsonObject body = response.body();
-                assertThat(body.getBoolean("success")).isFalse();
-                assertThat(body.getString("message")).isNotNull();
+                helper.assertError(response, 400, null);
+                helper.assertFieldNotNull(response.body(), "message");
 
                 testContext.completeNow();
             })));
@@ -115,15 +74,13 @@ class ItemApiIntegrationTest {
     @Test
     @Order(3)
     void shouldGetAllItems(Vertx vertx, VertxTestContext testContext) {
-        client.get(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .send()
+        helper.get("/api/items")
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(200);
+                helper.assertSuccess(response, 200);
 
                 JsonObject body = response.body();
-                assertThat(body.getJsonArray("data")).isNotNull();
-                assertThat(body.getJsonObject("meta").getInteger("total")).isNotNull();
+                helper.assertFieldNotNull(body, "data");
+                helper.assertFieldNotNull(body.getJsonObject("meta"), "total");
 
                 testContext.completeNow();
             })));
@@ -132,28 +89,17 @@ class ItemApiIntegrationTest {
     @Test
     @Order(4)
     void shouldGetItemById(Vertx vertx, VertxTestContext testContext) {
-        // First create an item
-        JsonObject item = new JsonObject()
-            .put("title", "Item to Fetch")
-            .put("description", "Fetch Description");
-
-        client.post(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .sendJsonObject(item)
+        helper.createTestItem("Item to Fetch", "Fetch Description")
             .compose(createResponse -> {
                 int itemId = createResponse.body().getInteger("id");
-
-                // Then get it by ID
-                return client.get(TEST_PORT, "localhost", "/api/items/" + itemId)
-                    .as(BodyCodec.jsonObject())
-                    .send();
+                return helper.get("/api/items/" + itemId);
             })
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(200);
+                helper.assertSuccess(response, 200);
 
                 JsonObject body = response.body();
-                assertThat(body.getString("title")).isEqualTo("Item to Fetch");
-                assertThat(body.getString("description")).isEqualTo("Fetch Description");
+                helper.assertFieldEquals(body, "title", "Item to Fetch");
+                helper.assertFieldEquals(body, "description", "Fetch Description");
 
                 testContext.completeNow();
             })));
@@ -162,16 +108,9 @@ class ItemApiIntegrationTest {
     @Test
     @Order(5)
     void shouldReturn404ForNonExistentItem(Vertx vertx, VertxTestContext testContext) {
-        client.get(TEST_PORT, "localhost", "/api/items/99999")
-            .as(BodyCodec.jsonObject())
-            .send()
+        helper.get("/api/items/99999")
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(404);
-
-                JsonObject body = response.body();
-                assertThat(body.getBoolean("success")).isFalse();
-                assertThat(body.getString("error_code")).isEqualTo("NOT_FOUND");
-
+                helper.assertError(response, 404, "NOT_FOUND");
                 testContext.completeNow();
             })));
     }
@@ -179,14 +118,7 @@ class ItemApiIntegrationTest {
     @Test
     @Order(6)
     void shouldUpdateItem(Vertx vertx, VertxTestContext testContext) {
-        // First create an item
-        JsonObject item = new JsonObject()
-            .put("title", "Original Title")
-            .put("description", "Original Description");
-
-        client.post(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .sendJsonObject(item)
+        helper.createTestItem("Original Title", "Original Description")
             .compose(createResponse -> {
                 int itemId = createResponse.body().getInteger("id");
 
@@ -194,17 +126,14 @@ class ItemApiIntegrationTest {
                     .put("title", "Updated Title")
                     .put("description", "Updated Description");
 
-                // Then update it
-                return client.put(TEST_PORT, "localhost", "/api/items/" + itemId)
-                    .as(BodyCodec.jsonObject())
-                    .sendJsonObject(updateBody);
+                return helper.put("/api/items/" + itemId, updateBody);
             })
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(200);
+                helper.assertSuccess(response, 200);
 
                 JsonObject body = response.body();
-                assertThat(body.getString("title")).isEqualTo("Updated Title");
-                assertThat(body.getString("description")).isEqualTo("Updated Description");
+                helper.assertFieldEquals(body, "title", "Updated Title");
+                helper.assertFieldEquals(body, "description", "Updated Description");
 
                 testContext.completeNow();
             })));
@@ -213,31 +142,21 @@ class ItemApiIntegrationTest {
     @Test
     @Order(7)
     void shouldUpdateItemPartially(Vertx vertx, VertxTestContext testContext) {
-        // First create an item
-        JsonObject item = new JsonObject()
-            .put("title", "Original")
-            .put("description", "Original Desc");
-
-        client.post(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .sendJsonObject(item)
+        helper.createTestItem("Original", "Original Desc")
             .compose(createResponse -> {
                 int itemId = createResponse.body().getInteger("id");
 
                 JsonObject updateBody = new JsonObject()
                     .put("title", "Only Title Updated");
 
-                // Update only title
-                return client.put(TEST_PORT, "localhost", "/api/items/" + itemId)
-                    .as(BodyCodec.jsonObject())
-                    .sendJsonObject(updateBody);
+                return helper.put("/api/items/" + itemId, updateBody);
             })
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(200);
+                helper.assertSuccess(response, 200);
 
                 JsonObject body = response.body();
-                assertThat(body.getString("title")).isEqualTo("Only Title Updated");
-                assertThat(body.getString("description")).isEqualTo("Original Desc");
+                helper.assertFieldEquals(body, "title", "Only Title Updated");
+                helper.assertFieldEquals(body, "description", "Original Desc");
 
                 testContext.completeNow();
             })));
@@ -246,27 +165,16 @@ class ItemApiIntegrationTest {
     @Test
     @Order(8)
     void shouldDeleteItem(Vertx vertx, VertxTestContext testContext) {
-        // First create an item
-        JsonObject item = new JsonObject()
-            .put("title", "Item to Delete")
-            .put("description", "Will be deleted");
-
-        client.post(TEST_PORT, "localhost", "/api/items")
-            .as(BodyCodec.jsonObject())
-            .sendJsonObject(item)
+        helper.createTestItem("Item to Delete", "Will be deleted")
             .compose(createResponse -> {
                 int itemId = createResponse.body().getInteger("id");
-
-                // Then delete it
-                return client.delete(TEST_PORT, "localhost", "/api/items/" + itemId)
-                    .as(BodyCodec.jsonObject())
-                    .send();
+                return helper.delete("/api/items/" + itemId);
             })
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(200);
+                helper.assertSuccess(response, 200);
 
                 JsonObject body = response.body();
-                assertThat(body.getBoolean("success")).isTrue();
+                helper.assertFieldEquals(body, "success", true);
                 assertThat(body.getString("message")).contains("deleted");
 
                 testContext.completeNow();
@@ -276,20 +184,15 @@ class ItemApiIntegrationTest {
     @Test
     @Order(9)
     void shouldGetItemsWithPagination(Vertx vertx, VertxTestContext testContext) {
-        client.get(TEST_PORT, "localhost", "/api/items?page=1&per_page=5")
-            .as(BodyCodec.jsonObject())
-            .send()
+        helper.get("/api/items?page=1&per_page=5")
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(200);
+                helper.assertSuccess(response, 200);
 
                 JsonObject body = response.body();
-                JsonArray data = body.getJsonArray("data");
                 JsonObject meta = body.getJsonObject("meta");
 
-                assertThat(data).isNotNull();
-                assertThat(meta.getInteger("page")).isEqualTo(1);
-                assertThat(meta.getInteger("per_page")).isEqualTo(5);
-                assertThat(meta.getInteger("total")).isNotNull();
+                helper.assertFieldNotNull(body, "data");
+                helper.assertPaginationMeta(meta, 1, 5);
 
                 testContext.completeNow();
             })));
@@ -298,16 +201,9 @@ class ItemApiIntegrationTest {
     @Test
     @Order(10)
     void shouldRejectInvalidId(Vertx vertx, VertxTestContext testContext) {
-        client.get(TEST_PORT, "localhost", "/api/items/invalid")
-            .as(BodyCodec.jsonObject())
-            .send()
+        helper.get("/api/items/invalid")
             .onComplete(testContext.succeeding(response -> testContext.verify(() -> {
-                assertThat(response.statusCode()).isEqualTo(400);
-
-                JsonObject body = response.body();
-                assertThat(body.getBoolean("success")).isFalse();
-                assertThat(body.getString("error_code")).isEqualTo("VALIDATION_FAILED");
-
+                helper.assertError(response, 400, "VALIDATION_FAILED");
                 testContext.completeNow();
             })));
     }
